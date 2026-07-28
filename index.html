@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🧩 Trova l'Intruso</title>
+  <style>
+    * { box-sizing: border-box; }
+    body{
+      margin:0;
+      min-height:100vh;
+      font-family:'Comic Sans MS', cursive, sans-serif;
+      background: radial-gradient(circle at top, #2c3e50, #111827 72%);
+      color:#fff;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      overflow:hidden;
+    }
+    .app{
+      width:min(980px, calc(100vw - 24px));
+      background:rgba(15, 23, 42, 0.84);
+      border:2px solid rgba(255,255,255,.12);
+      border-radius:28px;
+      padding:24px;
+      box-shadow:0 18px 50px rgba(0,0,0,.35);
+      backdrop-filter: blur(10px);
+      position:relative;
+    }
+    h1{
+      margin:0 0 8px;
+      text-align:center;
+      font-size:clamp(2rem, 4vw, 3.2rem);
+      color:#f1c40f;
+      text-shadow:0 2px 0 rgba(0,0,0,.35);
+    }
+    .subtitle{
+      text-align:center;
+      margin:0 0 18px;
+      opacity:.9;
+      line-height:1.5;
+    }
+    .topbar{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      justify-content:center;
+      margin-bottom:16px;
+    }
+    .btn{
+      border:0;
+      border-radius:14px;
+      padding:12px 18px;
+      font:inherit;
+      font-weight:700;
+      cursor:pointer;
+      color:white;
+      background:#34495e;
+      transition:transform .15s ease, background .15s ease, box-shadow .15s ease;
+      box-shadow:0 8px 18px rgba(0,0,0,.18);
+    }
+    .btn:hover{ transform:translateY(-2px); background:#2ecc71; }
+    .btn:active{ transform:translateY(1px) scale(.98); }
+    .btn.secondary{ background:#8e44ad; }
+    .btn.secondary:hover{ background:#9b59b6; }
+
+    .scoreboard{
+      display:flex;
+      gap:12px;
+      justify-content:space-between;
+      flex-wrap:wrap;
+      margin-bottom:14px;
+      font-size:1rem;
+    }
+    .pill{
+      background:rgba(255,255,255,.08);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:999px;
+      padding:10px 14px;
+      min-width:130px;
+      text-align:center;
+    }
+
+    .screen{ display:none; }
+    .screen.show{ display:block; }
+
+    .playfield{
+      display:grid;
+      place-items:center;
+      width:100%;
+      height:min(62vh,520px);
+      border-radius:22px;
+      border:2px dashed rgba(255,255,255,0.14);
+      background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+      padding:16px;
+    }
+
+    .grid{
+      display:grid;
+      gap:10px;
+      width:100%;
+      height:100%;
+    }
+    .cell{
+      border:none;
+      border-radius:14px;
+      background:rgba(255,255,255,.06);
+      cursor:pointer;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      transition:transform .1s ease, background .12s ease;
+      box-shadow:0 8px 16px rgba(0,0,0,.16);
+    }
+    .cell:hover{ transform:scale(1.05); background:rgba(255,255,255,.1); }
+    .cell.wrong{
+      animation: shakeCell .25s ease;
+    }
+    @keyframes shakeCell{
+      0%,100%{ transform:translateX(0); }
+      25%{ transform:translateX(-4px); }
+      75%{ transform:translateX(4px); }
+    }
+    .cell.correct{
+      animation: popCell .25s ease forwards;
+      background:rgba(46,204,113,.25);
+    }
+    @keyframes popCell{
+      0%{ transform:scale(1); }
+      50%{ transform:scale(1.2); }
+      100%{ transform:scale(1); }
+    }
+    .emoji{
+      display:inline-block;
+      line-height:1;
+    }
+
+    .message{
+      text-align:center;
+      margin-top:14px;
+      min-height:1.5em;
+      font-weight:700;
+      line-height:1.4;
+    }
+    .footer{
+      margin-top:14px;
+      text-align:center;
+      opacity:.85;
+      font-size:.95rem;
+    }
+
+    .game-end{
+      text-align:center;
+      padding:22px 10px 6px;
+    }
+    .result{
+      font-size:clamp(1.4rem, 3vw, 2.3rem);
+      margin:10px 0 6px;
+      color:#f1c40f;
+    }
+
+    @media (max-width:640px){
+      .app{ padding:16px; border-radius:20px; }
+      .pill{ min-width: calc(50% - 6px); }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section id="homeScreen" class="screen show">
+      <h1>🧩 Trova l'Intruso</h1>
+      <p class="subtitle">In una griglia di emoji identiche, uno è leggermente diverso: ruotato, capovolto o di un colore appena diverso.<br>Trovalo il più velocemente possibile: ogni round diventa più difficile.</p>
+
+      <div class="topbar">
+        <button class="btn" id="startBtn">Gioca</button>
+        <button class="btn secondary" id="resetBtn">Reset</button>
+        <button class="btn" id="commentsBtn">Commenti</button>
+        <button class="btn" id="funBtn">fun.games</button>
+      </div>
+
+      <div class="game-end">
+        <div class="result">Occhio ai dettagli.</div>
+        <p class="footer">Un gioco di osservazione e concentrazione.</p>
+      </div>
+    </section>
+
+    <section id="gameScreen" class="screen">
+      <h1>🧩 Trova l'Intruso</h1>
+      <div class="scoreboard">
+        <div class="pill">Punti: <span id="score">0</span></div>
+        <div class="pill">Tempo: <span id="time">40</span>s</div>
+        <div class="pill">Round: <span id="round">1</span></div>
+      </div>
+
+      <div class="topbar">
+        <button class="btn secondary" id="backBtn">⬅ Torna alla home</button>
+      </div>
+
+      <div class="playfield">
+        <div class="grid" id="grid"></div>
+      </div>
+      <div class="message" id="message">Trova l'emoji diverso dagli altri!</div>
+      <div class="footer">Più vai avanti, più la differenza è sottile e la griglia si allarga.</div>
+    </section>
+
+    <section id="endScreen" class="screen">
+      <h1>🧩 Trova l'Intruso</h1>
+      <div class="game-end">
+        <div class="result" id="finalScore">Hai totalizzato 0 punti!</div>
+        <p class="subtitle" id="finalMessage">Hai osservato bene... o quasi.</p>
+        <div class="topbar">
+          <button class="btn" id="playAgainBtn">Gioca ancora</button>
+          <button class="btn secondary" id="backHomeBtn">Torna alla home</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const homeScreen = document.getElementById('homeScreen');
+    const gameScreen = document.getElementById('gameScreen');
+    const endScreen = document.getElementById('endScreen');
+
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const commentsBtn = document.getElementById('commentsBtn');
+    const funBtn = document.getElementById('funBtn');
+    const backBtn = document.getElementById('backBtn');
+    const playAgainBtn = document.getElementById('playAgainBtn');
+    const backHomeBtn = document.getElementById('backHomeBtn');
+
+    const scoreEl = document.getElementById('score');
+    const timeEl = document.getElementById('time');
+    const roundEl = document.getElementById('round');
+    const messageEl = document.getElementById('message');
+    const finalScore = document.getElementById('finalScore');
+    const finalMessage = document.getElementById('finalMessage');
+    const grid = document.getElementById('grid');
+
+    const baseEmojis = ['🍀','⭐','🔷','🍁','🌸','🔺','🍄','🌙','❄️','🔶','🦋','🍉'];
+
+    let score = 0;
+    let timeLeft = 40;
+    let round = 1;
+    let running = false;
+    let timer = null;
+
+    function showScreen(screen) {
+      homeScreen.classList.remove('show');
+      gameScreen.classList.remove('show');
+      endScreen.classList.remove('show');
+      screen.classList.add('show');
+    }
+
+    function updateUI() {
+      scoreEl.textContent = score;
+      timeEl.textContent = timeLeft;
+      roundEl.textContent = round;
+    }
+
+    function gridSizeForRound(r) {
+      const cols = Math.min(4 + Math.floor((r - 1) / 2), 8);
+      const rows = Math.min(3 + Math.floor((r - 1) / 3), 6);
+      return { cols, rows };
+    }
+
+    function diffStyleForRound(r) {
+      // Higher round -> subtler difference
+      const rotation = Math.max(8, 45 - r * 4);
+      const hue = Math.max(6, 40 - r * 3);
+      const scale = Math.max(0.88, 1 - Math.min(r * 0.01, 0.12));
+      const type = Math.random();
+      if (type < 0.4) {
+        return { transform: `rotate(${rotation}deg)` };
+      } else if (type < 0.75) {
+        return { filter: `hue-rotate(${hue}deg)` };
+      } else {
+        return { transform: `scale(${scale})` };
+      }
+    }
+
+    function buildRound() {
+      const { cols, rows } = gridSizeForRound(round);
+      const total = cols * rows;
+      grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+      grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+      grid.innerHTML = '';
+
+      const emoji = baseEmojis[Math.floor(Math.random() * baseEmojis.length)];
+      const intruderIndex = Math.floor(Math.random() * total);
+      const diffStyle = diffStyleForRound(round);
+      const fontSize = Math.max(20, 40 - Math.floor(round / 2));
+
+      for (let i = 0; i < total; i++) {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'cell';
+        const span = document.createElement('span');
+        span.className = 'emoji';
+        span.textContent = emoji;
+        span.style.fontSize = fontSize + 'px';
+
+        if (i === intruderIndex) {
+          Object.assign(span.style, diffStyle);
+          cell.dataset.type = 'target';
+        } else {
+          cell.dataset.type = 'decoy';
+        }
+
+        cell.appendChild(span);
+        cell.addEventListener('click', () => {
+          if (!running) return;
+          if (cell.dataset.type === 'target') {
+            cell.classList.add('correct');
+            score += 2;
+            messageEl.textContent = 'Trovato! Prossimo round...';
+            updateUI();
+            round += 1;
+            updateUI();
+            setTimeout(() => {
+              if (running) buildRound();
+            }, 400);
+          } else {
+            cell.classList.add('wrong');
+            score = Math.max(0, score - 1);
+            messageEl.textContent = 'Quello non era l\'intruso!';
+            updateUI();
+            setTimeout(() => cell.classList.remove('wrong'), 250);
+          }
+        });
+
+        grid.appendChild(cell);
+      }
+    }
+
+    function startGame() {
+      score = 0;
+      timeLeft = 40;
+      round = 1;
+      running = true;
+      updateUI();
+      messageEl.textContent = 'Trova l\'emoji diverso dagli altri!';
+      showScreen(gameScreen);
+      buildRound();
+
+      clearInterval(timer);
+      timer = setInterval(() => {
+        timeLeft -= 1;
+        updateUI();
+        if (timeLeft <= 0) endGame();
+      }, 1000);
+    }
+
+    function resetGame() {
+      clearInterval(timer);
+      score = 0;
+      timeLeft = 40;
+      round = 1;
+      running = false;
+      grid.innerHTML = '';
+      updateUI();
+      messageEl.textContent = 'Trova l\'emoji diverso dagli altri!';
+      showScreen(homeScreen);
+    }
+
+    function endGame() {
+      running = false;
+      clearInterval(timer);
+      grid.innerHTML = '';
+      finalScore.textContent = 'Hai totalizzato ' + score + ' punti!';
+      if (score < 10) {
+        finalMessage.textContent = 'Gli intrusi ti hanno confuso un po\' troppo.';
+      } else if (score < 24) {
+        finalMessage.textContent = 'Ottima osservazione! Ne hai trovati parecchi.';
+      } else {
+        finalMessage.textContent = 'Incredibile! Un occhio da vero detective.';
+      }
+      showScreen(endScreen);
+    }
+
+    startBtn.addEventListener('click', startGame);
+    playAgainBtn.addEventListener('click', startGame);
+    resetBtn.addEventListener('click', resetGame);
+    backBtn.addEventListener('click', resetGame);
+    backHomeBtn.addEventListener('click', resetGame);
+    commentsBtn.addEventListener('click', () => window.open('https://github.com/wmichaeljackson/trova-lintruso/discussions/1', '_blank'));
+    funBtn.addEventListener('click', () => location.href = 'https://wmichaeljackson.github.io/fun.games/');
+
+    updateUI();
+    showScreen(homeScreen);
+  </script>
+</body>
+</html>
